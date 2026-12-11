@@ -222,9 +222,11 @@ async function showAdmin(){
       r.innerHTML='<div class="av"><svg viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="18" r="8.5" fill="#8e9196"/><path d="M6 46c1-10 8.5-15.5 17-15.5S39 36 40 46z" fill="#8e9196"/></svg></div><div class="tx"><div class="nm"></div><div class="sub"></div></div>';
       r.onclick=async()=>{ // 이모지를 골라둔 상태면 이 사람에게 선물
         if(!giftPick){ // 이모지 안 골랐으면 → 이 사람과 대화
+          if(!u.multi){toast('랜덤 친구 기능을 안 켠 사람이라 메세지를 보낼 수 없어요');return} // 기능 켠 사람에게만
           const ids=[ADMIN_ID,u.id].sort(),pid=ids.join('__'),me=ADMIN_ID,an=(nmIn&&nmIn.value.trim())||'관리자';
-          if(!(await store.hasPair(pid)))await store.addPair(pid,{a:ids[0],b:ids[1],aName:ids[0]===me?an:u.name,bName:ids[0]===me?u.name:an,at:Date.now(),admin:true});
-          await store.listPairs(me);window.openChat({id:pid,other:u.id,name:u.name||u.id});return;
+          await store.listPairs(me);
+          // 대화방은 첫 메세지를 보낼 때 만들어짐 (그 전엔 상대 목록에 안 뜸)
+          window.openChat({id:pid,other:u.id,name:u.name||u.id,adminTo:u.id,pending:{a:ids[0],b:ids[1],aName:ids[0]===me?an:u.name,bName:ids[0]===me?u.name:an,admin:true}});return;
         }
         const k=giftPick,nm=ITEMS.find(x=>x[0]===k)[1];
         await store.giveItem(u.id,k);toast((u.name||u.id)+'에게 '+nm+' 선물했어요');setPick(null);
@@ -570,6 +572,11 @@ sendBtn.addEventListener('touchend',e=>{e.preventDefault();document.getElementBy
 document.getElementById('form').onsubmit=async e=>{
   e.preventDefault();const t=txt.value.trim();if(!t||!cur)return;
   txt.value='';field.classList.remove('typing');txt.focus({preventScroll:true});
+  if(cur.adminTo&&!(await store.getMulti(cur.adminTo))){ // 관리자: 상대가 랜덤 친구 기능을 끈 상태면 못 보냄
+    const n=document.createElement('div');n.className='tm';n.textContent='랜덤 친구 기능을 안 켠 사람이라 보낼 수 없어요';msgs.appendChild(n);msgs.scrollTop=msgs.scrollHeight;return;
+  }
+  if(cur.pending&&!(await store.hasPair(cur.id))){await store.addPair(cur.id,{...cur.pending,at:Date.now()})} // 첫 메세지 → 대화방 생성
+  cur.pending=null;
   await store.addMessage(cur.id,{from:myId()||'me',text:t,at:Date.now()});drawMsgs();
 };
 
