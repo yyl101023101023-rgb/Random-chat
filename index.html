@@ -167,6 +167,10 @@ window.__fbOpen();
 .bq{flex:1;min-width:0;display:flex;align-items:center;gap:4px;height:30px;border:1px solid #ccc;border-radius:15px;padding:0 10px}
 .bq input{flex:1;min-width:0;border:0;outline:none;background:none;font:16px DGM,monospace;transform:scale(.8);transform-origin:left center;width:125%}
 #bMine[aria-pressed=true]{background:#000;border-color:#000;color:#fff}
+/* 관리자 글 표시 */
+.adtag{display:inline-block;margin-left:5px;padding:0 5px;border-radius:4px;background:#e53935;color:#fff;font-size:9.5px;line-height:15px;vertical-align:1px}
+.adtg{flex:none}.adtg[aria-pressed=true]{background:#e53935;border-color:#e53935;color:#fff}
+.row2 .adtg{margin-right:auto}
 /* 글 목록 */
 .post{padding:10px 12px;border-bottom:1px solid #f0f0f0;cursor:pointer}
 .post:active{background:#f6f6f6}
@@ -230,13 +234,13 @@ window.__fbOpen();
   <!-- 글쓰기 -->
   <div class="pane" id="vWrite">
     <div class="ph"><button class="back" id="wBack" aria-label="뒤로"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><div class="t">글쓰기</div></div>
-    <div class="wr"><textarea id="wText" maxlength="500" placeholder="자유롭게 써 주세요"></textarea><div class="row2"><button class="btn blue" id="wPost">올리기</button></div></div>
+    <div class="wr"><textarea id="wText" maxlength="500" placeholder="자유롭게 써 주세요"></textarea><div class="row2"><button class="btn adtg" id="wAdm" aria-pressed="false" hidden>관리자로 쓰기</button><button class="btn blue" id="wPost">올리기</button></div></div>
   </div>
   <!-- 글 보기 + 댓글 -->
   <div class="pane" id="vPost">
     <div class="ph"><button class="back" id="pBack" aria-label="뒤로"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><div class="t">게시글</div></div>
     <div class="scroll"><div class="pv" id="pView"></div><div id="cList"></div></div>
-    <form class="bbar" id="cForm"><input class="cin" id="cText" maxlength="200" placeholder="댓글 달기" autocomplete="off" aria-label="댓글"><button class="btn blue">등록</button></form>
+    <form class="bbar" id="cForm"><button type="button" class="btn adtg" id="cAdm" aria-pressed="false" hidden>관리자</button><input class="cin" id="cText" maxlength="200" placeholder="댓글 달기" autocomplete="off" aria-label="댓글"><button class="btn blue">등록</button></form>
   </div>
   <!-- 대화방 -->
   <div class="chat" id="chat">
@@ -256,9 +260,11 @@ window.__fbOpen();
   </div>
   <!-- 관리자 -->
   <div class="adm" id="adm">
-    <div class="tabs"><button id="aUsers" class="on">가입한 사람</button><button id="aReports">신고<b id="rpN" hidden>0</b></button></div>
+    <div class="tabs"><button id="aUsers" class="on">가입한 사람</button><button id="aPosts">게시판</button><button id="aReports">신고<b id="rpN" hidden>0</b></button></div>
     <div class="ah" id="aHead">가입한 사람 <b id="admN"></b><label class="srch"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#8e8e8e" stroke-width="2.5" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="admQ" placeholder="별명 검색" autocomplete="off" aria-label="별명 검색"></label></div>
     <div class="rows" id="admRows"></div>
+    <div class="scroll" id="apList" hidden></div>
+    <div class="bbar" id="aWriteBar" hidden><button class="btn blue" id="aWrite">글쓰기</button></div>
     <div class="scroll" id="rpList" hidden></div>
     <div class="abar" id="aBar"><div class="gift" id="gift"></div><button type="button" class="plus" id="aplus" aria-label="이모지 선물"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round"><path d="M10 3v14M3 10h14"/></svg></button><span class="hint" id="ahint">+ 를 눌러 이모지를 선물해요</span></div>
   </div>
@@ -314,9 +320,9 @@ const store={
   async q(c,...conds){const f=await this._();const qs=conds.map(x=>x[0]==='order'?f.orderBy(x[1],x[2]||'asc'):f.where(x[0],x[1],x[2]));const r=await f.getDocs(qs.length?f.query(f.collection(f.db,c),...qs):f.collection(f.db,c));return r.docs.map(d=>({id:d.id,...d.data()}))},
   // 게시판
   async posts(){return (await this.q('posts',['order','at','desc'])).slice(0,100)},
-  async addPost(text){const f=await this._();await f.addDoc(f.collection(f.db,'posts'),{uid:ME,name:MYNAME,text,at:Date.now(),cc:0})},
+  async addPost(text,adm){const f=await this._();await f.addDoc(f.collection(f.db,'posts'),{uid:ME,name:MYNAME,text,at:Date.now(),cc:0,admin:!!adm})},
   async comments(pid){return this.q('posts/'+pid+'/comments',['order','at'])},
-  async addComment(pid,text){const f=await this._();await f.addDoc(f.collection(f.db,'posts',pid,'comments'),{uid:ME,name:MYNAME,text,at:Date.now()});const p=await this.get('posts',pid);if(p)await f.updateDoc(f.doc(f.db,'posts',pid),{cc:(p.cc||0)+1})},
+  async addComment(pid,text,adm){const f=await this._();await f.addDoc(f.collection(f.db,'posts',pid,'comments'),{uid:ME,name:MYNAME,text,at:Date.now(),admin:!!adm});const p=await this.get('posts',pid);if(p)await f.updateDoc(f.doc(f.db,'posts',pid),{cc:(p.cc||0)+1})},
   // 차단
   async blocks(id){const b=await this.get('blocks',id);return Array.isArray(b&&b.list)?b.list:[]},
   async block(other){const f=await this._();await f.setDoc(f.doc(f.db,'blocks',ME),{list:f.arrayUnion(other)},{merge:true})},
@@ -411,7 +417,7 @@ async function drawBoard(){
   if(q)list=list.filter(p=>(p.text||'').toLowerCase().includes(q));        // 글 내용 검색
   const box=$('boardList');box.innerHTML='';
   if(!list.length)box.appendChild(el('div','empty',q?'"'+q+'"이(가) 들어간 글이 없어요':mine?'아직 내가 쓴 글이 없어요':'아직 글이 없어요.\n첫 글을 써 보세요!'));
-  for(const p of list){const d=el('div','post');const w=el('div','au');w.append(el('span','',p.name||'익명'),el('i','',ago(p.at)));
+  for(const p of list){const d=el('div','post');const w=el('div','au');w.append(el('span','',p.name||'익명'),adTag(p),el('i','',ago(p.at)));
     d.append(w,el('div','txt',p.text),el('div','cc','댓글 '+(p.cc||0)));d.onclick=()=>openPost(p.id);box.appendChild(d)}
 }
 async function drawChats(reqs){
@@ -431,31 +437,37 @@ async function drawChats(reqs){
     d.append(av,tx);d.onclick=()=>openChat({id:c.id,other,name});box.appendChild(d)}
 }
 // 글쓰기
-$('goWrite').onclick=()=>{show('vWrite');$('wText').value='';$('wText').focus()};
-$('wBack').onclick=()=>openBoard();
-$('wPost').onclick=async()=>{const t=$('wText').value.trim();if(!t)return;$('wPost').disabled=true;await store.addPost(t);$('wPost').disabled=false;toast('글을 올렸어요');openBoard()};
+function adTag(o){return o.admin?el('span','adtag','관리자'):''}   // 관리자로 쓴 글/댓글 표시
+function adToggle(b){b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true')}
+$('wAdm').onclick=()=>adToggle($('wAdm'));$('cAdm').onclick=()=>adToggle($('cAdm'));
+const isAdm=b=>IS_ADMIN&&b.getAttribute('aria-pressed')==='true';
+$('goWrite').onclick=()=>{show('vWrite');$('wText').value='';$('wAdm').hidden=!IS_ADMIN;$('wAdm').setAttribute('aria-pressed','false');$('wText').focus()};
+$('wBack').onclick=()=>IS_ADMIN?openAdmin('posts'):openBoard();
+$('aWrite').onclick=()=>$('goWrite').onclick();   // 관리자 글쓰기
+$('wPost').onclick=async()=>{const t=$('wText').value.trim();if(!t)return;$('wPost').disabled=true;await store.addPost(t,isAdm($('wAdm')));$('wPost').disabled=false;toast('글을 올렸어요');IS_ADMIN?openAdmin('posts'):openBoard()};
 // 글 보기
 let curPost=null;
-$('pBack').onclick=()=>IS_ADMIN?openAdmin('reports'):openBoard();
+$('pBack').onclick=()=>IS_ADMIN?openAdmin(aTab):openBoard();
 async function openPost(pid){
   const p=await store.get('posts',pid);if(!p){toast('지워진 글이에요');return}
-  curPost={id:pid,...p};show('vPost');
-  const v=$('pView');v.innerHTML='';const w=el('div','au',p.name||'익명');w.appendChild(el('i','',ago(p.at)));v.append(w,el('div','txt',p.text));
+  curPost={id:pid,...p};show('vPost');$('cAdm').hidden=!IS_ADMIN;
+  const v=$('pView');v.innerHTML='';const w=el('div','au',p.name||'익명');w.append(adTag(p),el('i','',ago(p.at)));v.append(w,el('div','txt',p.text));
   const person=await store.get('people',p.uid);
   if(person&&person.picks&&person.picks.length){const lk=el('div','likes','좋아하는 탯한 사진');const row=el('div');for(const n of person.picks){const im=el('img');im.src=photoSrc(n);im.alt='';row.appendChild(im)}lk.appendChild(row);v.appendChild(lk)}
   const acts=el('div','acts');
-  if(p.uid!==ME&&!IS_ADMIN){const rq=el('button','btn blue','대화 요청');rq.onclick=()=>requestChat(p.uid,p.name,rq);acts.appendChild(rq)}
+  if(p.uid!==ME&&!IS_ADMIN&&p.uid!==ADMIN_ID){const rq=el('button','btn blue','대화 요청');rq.onclick=()=>requestChat(p.uid,p.name,rq);acts.appendChild(rq)}
+  if(IS_ADMIN&&p.uid!==ME){const ch=el('button','btn blue','대화하기');ch.onclick=async()=>{const c=await store.openChatWith(p.uid);openChat(c?{id:c.id,other:p.uid,name:p.name}:{id:'',other:p.uid,name:p.name,pending:true})};acts.appendChild(ch)}  // 관리자: 글쓴이와 바로 대화
   if(p.uid!==ME){const rp=el('button','btn','신고');rp.onclick=async()=>{await store.report({type:'post',target:pid,user:p.uid,userName:p.name,content:p.text});toast('신고했어요. 관리자가 확인할게요')};acts.appendChild(rp)}
   if(p.uid===ME||IS_ADMIN){const dl=el('button','btn red','글 삭제');twoTap(dl,'글 삭제','한번 더 누르면 삭제',async()=>{await store.del('posts',pid);toast('글을 지웠어요');$('pBack').onclick()});acts.appendChild(dl)}
   v.appendChild(acts);drawComments();
 }
 async function drawComments(){
   const list=(await store.comments(curPost.id)).filter(c=>!myBlocks.includes(c.uid)),box=$('cList');box.innerHTML='';
-  for(const c of list){const d=el('div','cm');const w=el('div','au',c.name||'익명');w.appendChild(el('i','',ago(c.at)));
+  for(const c of list){const d=el('div','cm');const w=el('div','au',c.name||'익명');w.append(adTag(c),el('i','',ago(c.at)));
     if(c.uid!==ME){const a=el('a','','신고');a.onclick=async()=>{await store.report({type:'comment',target:curPost.id,user:c.uid,userName:c.name,content:c.text});toast('신고했어요. 관리자가 확인할게요')};w.appendChild(a)}
     d.append(w,el('p','',c.text));box.appendChild(d)}
 }
-$('cForm').onsubmit=async e=>{e.preventDefault();const t=$('cText').value.trim();if(!t||!curPost)return;$('cText').value='';await store.addComment(curPost.id,t);drawComments()};
+$('cForm').onsubmit=async e=>{e.preventDefault();const t=$('cText').value.trim();if(!t||!curPost)return;$('cText').value='';await store.addComment(curPost.id,t,isAdm($('cAdm')));drawComments()};
 async function requestChat(uid,name,btn){
   if((await store.blocks(uid)).includes(ME)||myBlocks.includes(uid)){toast('대화 요청을 보낼 수 없어요');return}
   const c=await store.openChatWith(uid);if(c){openChat({id:c.id,other:uid,name});return}   // 이미 대화 중이면 그 방으로
@@ -512,13 +524,14 @@ function celebrate(){if(celebrating)return;celebrating=true;const ch=$('chars'),
 /* ================= 5. 관리자 ================= */
 let aTab='users',giftPick=null,admT=null;
 async function openAdmin(t){show('adm');aSwitch(t||aTab);clearInterval(admT);admT=setInterval(()=>{if(view==='adm')aDraw()},10000)}
-function aSwitch(t){aTab=t;$('aUsers').classList.toggle('on',t==='users');$('aReports').classList.toggle('on',t==='reports');
+function aSwitch(t){aTab=t;$('aUsers').classList.toggle('on',t==='users');$('aReports').classList.toggle('on',t==='reports');$('aPosts').classList.toggle('on',t==='posts');$('apList').hidden=$('aWriteBar').hidden=t!=='posts';
   $('aHead').hidden=$('admRows').hidden=$('aBar').hidden=t!=='users';$('rpList').hidden=t!=='reports';aDraw()}
-$('aUsers').onclick=()=>aSwitch('users');$('aReports').onclick=()=>aSwitch('reports');
+$('aUsers').onclick=()=>aSwitch('users');$('aReports').onclick=()=>aSwitch('reports');$('aPosts').onclick=()=>aSwitch('posts');
 let qT=null;$('admQ').oninput=()=>{clearTimeout(qT);qT=setTimeout(aDraw,250)};
 async function aDraw(){
   const reps=await store.q('reports',['order','at','desc']);$('rpN').hidden=!reps.length;$('rpN').textContent=reps.length;
   if(aTab==='reports')return drawReports(reps);
+  if(aTab==='posts')return drawAdmPosts();
   const [acc,ppl]=await Promise.all([store.q('accounts'),store.q('people')]);
   const m=new Map();for(const a of acc)m.set(a.id,{id:a.id,name:a.name,at:a.at||0,done:false});
   for(const p of ppl)m.set(p.id,{...(m.get(p.id)||{at:p.at}),id:p.id,name:p.name,done:true});
@@ -550,6 +563,12 @@ $('aplus').onclick=()=>{$('gift').classList.toggle('on');if(!$('gift').classList
 function setPick(k){giftPick=k;document.querySelectorAll('#gift button').forEach(b=>b.classList.toggle('pick',b.dataset.k===k));
   document.querySelectorAll('#admRows .row').forEach(r=>r.classList.toggle('giving',!!k));
   $('ahint').textContent=k?ITEMS.find(x=>x[0]===k)[1]+'을(를) 보낼 사람을 누르세요':'+ 를 눌러 이모지를 선물해요';if(!k)$('gift').classList.remove('on')}
+async function drawAdmPosts(){   // 관리자: 모든 게시물 보기
+  const list=await store.posts(),box=$('apList');box.innerHTML='';
+  if(!list.length)box.appendChild(el('div','empty','아직 글이 없어요'));
+  for(const p of list){const d=el('div','post');const w=el('div','au');w.append(el('span','',p.name||'익명'),adTag(p),el('i','',ago(p.at)));
+    d.append(w,el('div','txt',p.text),el('div','cc','댓글 '+(p.cc||0)));d.onclick=()=>openPost(p.id);box.appendChild(d)}
+}
 function drawReports(reps){
   const box=$('rpList');box.innerHTML='';if(!reps.length)box.appendChild(el('div','empty','신고가 없어요'));
   const kind={post:'게시글',comment:'댓글',chat:'대화'};
