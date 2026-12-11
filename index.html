@@ -183,6 +183,14 @@ window.__fbOpen();
 .wr textarea{flex:1;resize:none;border:1px solid #ddd;border-radius:6px;padding:8px;font:16px/1.45 DGM,monospace;outline:none}
 .wr textarea:focus{border-color:#1d9bf0}
 .wr .row2{display:flex;justify-content:flex-end;gap:6px}
+.wr textarea{flex:none;height:38%}
+.wmine{flex:1;min-height:0;overflow:auto;border-top:1px solid #f0f0f0;margin:0 -12px -10px}
+.wmine .sec{padding:8px 12px 2px;font-size:11px;color:#8e8e8e}
+/* 대화 요청 한마디 */
+.rqbox{display:flex;gap:6px;margin-top:8px}
+.rqbox label{flex:1;min-width:0;height:30px;border:1px solid #ccc;border-radius:15px;padding:0 10px;display:flex;align-items:center;overflow:hidden}
+.rqbox input{flex:none;border:0;outline:none;background:none;font:16px DGM,monospace;transform:scale(.8);transform-origin:left center;width:125%}
+.req .msg{margin-top:6px;font-size:12.5px;line-height:1.45;color:#000;background:#f1f1f1;border-radius:10px;padding:6px 10px;word-break:break-word;white-space:pre-wrap}
 /* 글 보기 */
 .ph{flex:none;display:flex;align-items:center;gap:8px;padding:8px;border-bottom:1px solid #eee;min-height:46px}
 .ph .t{flex:1;font-size:13px;color:#000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -202,8 +210,10 @@ window.__fbOpen();
 .cin{flex:1;min-width:0;height:34px;border:1.5px solid #ccc;border-radius:17px;padding:0 12px;font:16px DGM,monospace;outline:none}
 /* 대화 탭 */
 .sec{padding:8px 12px 4px;font-size:11px;color:#8e8e8e}
-.req{display:flex;align-items:center;gap:10px;padding:8px 12px}
+.req{padding:8px 12px}
+.req .top{display:flex;align-items:center;gap:8px}
 .req .tx{flex:1;min-width:0}
+.req .btn{flex:none}
 /* 대화방 메뉴 */
 .menu{position:absolute;right:8px;top:44px;display:none;flex-direction:column;background:#fff;border:1px solid #ddd;border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,.15);z-index:5;overflow:hidden}
 .menu.on{display:flex}
@@ -215,7 +225,7 @@ window.__fbOpen();
 .rp{padding:10px 12px;border-bottom:1px solid #f0f0f0;font-size:12px;line-height:1.45}
 .rp .h{color:#000}
 .rp .h i{font-style:normal;color:#8e8e8e;font-size:10px;margin-left:6px}
-.rp .c{margin-top:4px;color:#444;white-space:pre-wrap;word-break:break-word;background:#f7f7f7;border-radius:6px;padding:6px 8px;max-height:140px;overflow:auto}
+.rp .c{margin-top:4px;color:#444;white-space:pre-wrap;word-break:break-word;background:#f7f7f7;border-radius:6px;padding:6px 8px;max-height:240px;overflow:auto}
 .rp .a{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .toast{position:absolute;left:50%;bottom:64px;transform:translateX(-50%);background:rgba(0,0,0,.75);color:#fff;font-size:11px;padding:6px 10px;border-radius:12px;white-space:nowrap;display:none;z-index:9;font-family:DGM,monospace}
 .toast.on{display:block}
@@ -234,9 +244,14 @@ window.__fbOpen();
   <!-- 글쓰기 -->
   <div class="pane" id="vWrite">
     <div class="ph"><button class="back" id="wBack" aria-label="뒤로"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><div class="t">글쓰기</div></div>
-    <div class="wr"><textarea id="wText" maxlength="500" placeholder="자유롭게 써 주세요"></textarea><div class="row2"><button class="btn adtg" id="wAdm" aria-pressed="false" hidden>관리자로 쓰기</button><button class="btn blue" id="wPost">올리기</button></div></div>
+    <div class="wr"><textarea id="wText" maxlength="500" placeholder="자유롭게 써 주세요"></textarea><div class="row2"><button class="btn adtg" id="wAdm" aria-pressed="false" hidden>관리자로 쓰기</button><button class="btn blue" id="wPost">올리기</button></div><div class="wmine"><div class="sec">내가 쓴 글</div><div id="wMine"></div></div></div>
   </div>
   <!-- 글 보기 + 댓글 -->
+  <!-- 관리자: 신고된 대화 보기 -->
+  <div class="pane" id="vLog">
+    <div class="ph"><button class="back" id="lBack" aria-label="뒤로"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><div class="t" id="lTitle">대화 보기</div></div>
+    <div class="msgs" id="lMsgs"></div>
+  </div>
   <div class="pane" id="vPost">
     <div class="ph"><button class="back" id="pBack" aria-label="뒤로"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><div class="t">게시글</div></div>
     <div class="scroll"><div class="pv" id="pView"></div><div id="cList"></div></div>
@@ -328,7 +343,7 @@ const store={
   async block(other){const f=await this._();await f.setDoc(f.doc(f.db,'blocks',ME),{list:f.arrayUnion(other)},{merge:true})},
   // 대화 요청
   async myReqs(){return (await this.q('reqs',['to','==',ME])).filter(r=>r.status==='pending')},
-  async sendReq(to,toName){await this.set('reqs',to+'__'+ME,{to,from:ME,fromName:MYNAME,toName,status:'pending',at:Date.now()})},
+  async sendReq(to,toName,msg){await this.set('reqs',to+'__'+ME,{to,from:ME,fromName:MYNAME,toName,msg:msg||'',status:'pending',at:Date.now()})},
   async myChats(){const [a,b]=await Promise.all([this.q('chats',['a','==',ME]),this.q('chats',['b','==',ME])]);const l=[...a,...b];for(const c of l)this._chat[c.id]=c;return l},
   async openChatWith(other){return (await this.myChats()).find(c=>(c.a===other||c.b===other)&&!(c.leftBy||[]).length)},
   async newChat(other,otherName,extra){const f=await this._();const r=await f.addDoc(f.collection(f.db,'chats'),{a:ME,b:other,aName:MYNAME,bName:otherName,at:Date.now(),...(extra||{})});return r.id},
@@ -397,7 +412,7 @@ const photoSrc=n=>{const c=document.querySelectorAll('.cap .c')[n-1];return c?c.
 
 /* ================= 3. 게시판 ================= */
 let view='',boardT=null,myBlocks=[];
-function show(id){for(const v of ['vMain','vWrite','vPost','chat','adm'])$(v).classList.toggle('on',v===id);view=id;$('np').classList.add('on')}
+function show(id){for(const v of ['vMain','vWrite','vPost','chat','adm','vLog'])$(v).classList.toggle('on',v===id);view=id;$('np').classList.add('on')}
 async function openBoard(){show('vMain');tab('board');refresh();clearInterval(boardT);boardT=setInterval(()=>{if(view==='vMain')refresh()},6000)}
 function tab(w){$('tBoard').classList.toggle('on',w==='board');$('tChats').classList.toggle('on',w==='chats');$('boardList').hidden=w!=='board';$('chatList').hidden=w!=='chats';$('boardBar').hidden=w!=='board';$('bSearch').hidden=w!=='board';curTab=w;refresh()}
 let curTab='board';
@@ -422,12 +437,12 @@ async function drawBoard(){
 }
 async function drawChats(reqs){
   const box=$('chatList');box.innerHTML='';
-  if(reqs.length){box.appendChild(el('div','sec','받은 대화 요청'));
+  if(reqs.length){box.appendChild(el('div','sec','요청함'));
     for(const r of reqs){const d=el('div','req');const av=el('div','av');av.innerHTML=AVATAR;const tx=el('div','tx');tx.append(el('div','nm',r.fromName||r.from),el('div','sub','대화하고 싶어해요 · '+ago(r.at)));
       const ok=el('button','btn blue','수락'),no=el('button','btn','거절');
       ok.onclick=async()=>{ok.disabled=true;let c=await store.openChatWith(r.from);const cid=c?c.id:await store.newChat(r.from,r.fromName);await store.del('reqs',r.id);await store.myChats();openChat({id:cid,other:r.from,name:r.fromName})};
       no.onclick=async()=>{await store.del('reqs',r.id);refresh()};
-      d.append(av,tx,ok,no);box.appendChild(d)}}
+      const top=el('div','top');top.append(av,tx,ok,no);d.appendChild(top);if(r.msg)d.appendChild(el('div','msg',r.msg));box.appendChild(d)}}
   const chats=(await store.myChats()).filter(c=>!(c.leftBy||[]).includes(ME)&&!myBlocks.includes(c.a===ME?c.b:c.a)).sort((x,y)=>(y.lastAt||y.at)-(x.lastAt||x.at));
   box.appendChild(el('div','sec','대화 중'));
   if(!chats.length)box.appendChild(el('div','empty','아직 대화가 없어요.\n게시판 글에서 대화 요청을 보내 보세요.'));
@@ -437,11 +452,17 @@ async function drawChats(reqs){
     d.append(av,tx);d.onclick=()=>openChat({id:c.id,other,name});box.appendChild(d)}
 }
 // 글쓰기
+async function drawWMine(){   // 글쓰기 화면: 내가 쓴 글
+  const list=(await store.posts()).filter(p=>p.uid===ME),box=$('wMine');box.innerHTML='';
+  if(!list.length)box.appendChild(el('div','empty','아직 내가 쓴 글이 없어요'));
+  for(const p of list){const d=el('div','post');const w=el('div','au');w.append(el('span','',p.name||'익명'),adTag(p),el('i','',ago(p.at)));
+    d.append(w,el('div','txt',p.text),el('div','cc','댓글 '+(p.cc||0)));d.onclick=()=>openPost(p.id);box.appendChild(d)}
+}
 function adTag(o){return o.admin?el('span','adtag','관리자'):''}   // 관리자로 쓴 글/댓글 표시
 function adToggle(b){b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true')}
 $('wAdm').onclick=()=>adToggle($('wAdm'));$('cAdm').onclick=()=>adToggle($('cAdm'));
 const isAdm=b=>IS_ADMIN&&b.getAttribute('aria-pressed')==='true';
-$('goWrite').onclick=()=>{show('vWrite');$('wText').value='';$('wAdm').hidden=!IS_ADMIN;$('wAdm').setAttribute('aria-pressed','false');$('wText').focus()};
+$('goWrite').onclick=()=>{show('vWrite');drawWMine();$('wText').value='';$('wAdm').hidden=!IS_ADMIN;$('wAdm').setAttribute('aria-pressed','false');$('wText').focus()};
 $('wBack').onclick=()=>IS_ADMIN?openAdmin('posts'):openBoard();
 $('aWrite').onclick=()=>$('goWrite').onclick();   // 관리자 글쓰기
 $('wPost').onclick=async()=>{const t=$('wText').value.trim();if(!t)return;$('wPost').disabled=true;await store.addPost(t,isAdm($('wAdm')));$('wPost').disabled=false;toast('글을 올렸어요');IS_ADMIN?openAdmin('posts'):openBoard()};
@@ -455,7 +476,7 @@ async function openPost(pid){
   const person=await store.get('people',p.uid);
   if(person&&person.picks&&person.picks.length){const lk=el('div','likes','좋아하는 탯한 사진');const row=el('div');for(const n of person.picks){const im=el('img');im.src=photoSrc(n);im.alt='';row.appendChild(im)}lk.appendChild(row);v.appendChild(lk)}
   const acts=el('div','acts');
-  if(p.uid!==ME&&!IS_ADMIN&&p.uid!==ADMIN_ID){const rq=el('button','btn blue','대화 요청');rq.onclick=()=>requestChat(p.uid,p.name,rq);acts.appendChild(rq)}
+  if(p.uid!==ME&&!IS_ADMIN&&p.uid!==ADMIN_ID){const rq=el('button','btn blue','대화 요청');rq.onclick=()=>askReq(p.uid,p.name,rq,acts);acts.appendChild(rq)}
   if(IS_ADMIN&&p.uid!==ME){const ch=el('button','btn blue','대화하기');ch.onclick=async()=>{const c=await store.openChatWith(p.uid);openChat(c?{id:c.id,other:p.uid,name:p.name}:{id:'',other:p.uid,name:p.name,pending:true})};acts.appendChild(ch)}  // 관리자: 글쓴이와 바로 대화
   if(p.uid!==ME){const rp=el('button','btn','신고');rp.onclick=async()=>{await store.report({type:'post',target:pid,user:p.uid,userName:p.name,content:p.text});toast('신고했어요. 관리자가 확인할게요')};acts.appendChild(rp)}
   if(p.uid===ME||IS_ADMIN){const dl=el('button','btn red','글 삭제');twoTap(dl,'글 삭제','한번 더 누르면 삭제',async()=>{await store.del('posts',pid);toast('글을 지웠어요');$('pBack').onclick()});acts.appendChild(dl)}
@@ -468,10 +489,15 @@ async function drawComments(){
     d.append(w,el('p','',c.text));box.appendChild(d)}
 }
 $('cForm').onsubmit=async e=>{e.preventDefault();const t=$('cText').value.trim();if(!t||!curPost)return;$('cText').value='';await store.addComment(curPost.id,t,isAdm($('cAdm')));drawComments()};
-async function requestChat(uid,name,btn){
+async function askReq(uid,name,btn,acts){   // 대화 요청: 한마디 쓰고 보내기
   if((await store.blocks(uid)).includes(ME)||myBlocks.includes(uid)){toast('대화 요청을 보낼 수 없어요');return}
-  const c=await store.openChatWith(uid);if(c){openChat({id:c.id,other:uid,name});return}   // 이미 대화 중이면 그 방으로
-  await store.sendReq(uid,name);btn.disabled=true;btn.textContent='요청 보냄';toast(name+'님에게 대화 요청을 보냈어요');
+  const c=await store.openChatWith(uid);if(c){openChat({id:c.id,other:uid,name});return}
+  let box=acts.parentNode.querySelector('.rqbox');if(box){box.querySelector('input').focus();return}
+  box=el('div','rqbox');const inp=el('input');inp.maxLength=60;inp.placeholder='한마디 (예: 안녕하세요!)';inp.setAttribute('aria-label','한마디');
+  const go=el('button','btn blue','보내기'),lb=el('label');lb.appendChild(inp);box.append(lb,go);acts.after(box);inp.focus();
+  const send=async()=>{const m=inp.value.trim();if(!m){toast('한마디를 입력해주세요');inp.focus();return}
+    go.disabled=true;await store.sendReq(uid,name,m);box.remove();btn.disabled=true;btn.textContent='요청 보냄';toast(name+'님에게 대화 요청을 보냈어요')};
+  go.onclick=send;inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();send()}};
 }
 
 /* ================= 4. 대화방 ================= */
@@ -495,8 +521,8 @@ function closeChat(){$('craft').classList.remove('on');$('menu').classList.remov
   if(IS_ADMIN)openAdmin();else{openBoard();tab('chats')}}
 $('back').onclick=closeChat;
 $('more').onclick=e=>{e.stopPropagation();$('menu').classList.toggle('on')};
-$('mReport').onclick=async()=>{if(!cur)return;const recent=(store._msg[cur.id]||[]).slice(-30).map(m=>(m.from===ME?MYNAME:cur.name)+': '+m.text).join('\n');
-  await store.report({type:'chat',target:cur.id,user:cur.other,userName:cur.name,content:recent||'(대화 없음)'});$('menu').classList.remove('on');toast('신고했어요. 관리자가 확인할게요')};
+$('mReport').onclick=async()=>{if(!cur)return;const recent=(store._msg[cur.id]||[]).map(m=>(m.from===ME?MYNAME:cur.name)+': '+m.text).join('\n');   // 나눈 대화 전부
+  await store.report({type:'chat',target:cur.id,user:cur.other,userName:cur.name,content:recent||'(대화 없음)',log:(store._msg[cur.id]||[]).map(m=>({from:m.from,text:m.text,at:m.at}))});$('menu').classList.remove('on');toast('신고했어요. 관리자가 확인할게요')};
 twoTap($('mBlock'),'차단하기','한번 더 누르면 차단',async()=>{if(!cur)return;await store.block(cur.other);if(!cur.pending)await store.leave(cur.id);toast('차단했어요');closeChat()});
 twoTap($('mOut'),'대화방 나가기','한번 더 누르면 나가기',async()=>{if(!cur)return;if(!cur.pending)await store.leave(cur.id);closeChat()});
 txt.addEventListener('input',()=>field.classList.toggle('typing',txt.value.length>0));
@@ -569,11 +595,23 @@ async function drawAdmPosts(){   // 관리자: 모든 게시물 보기
   for(const p of list){const d=el('div','post');const w=el('div','au');w.append(el('span','',p.name||'익명'),adTag(p),el('i','',ago(p.at)));
     d.append(w,el('div','txt',p.text),el('div','cc','댓글 '+(p.cc||0)));d.onclick=()=>openPost(p.id);box.appendChild(d)}
 }
+function openLog(r){   // 신고된 대화: 오른쪽 파랑 = 신고한 사람, 왼쪽 회색 = 신고된 사람
+  show('vLog');$('lTitle').textContent=(r.byName||r.by)+' ↔ '+(r.userName||r.user);
+  const box=$('lMsgs');box.innerHTML='';
+  box.appendChild(el('div','tm','오른쪽: '+(r.byName||r.by)+' (신고한 사람) · 왼쪽: '+(r.userName||r.user)));
+  let log=r.log;
+  if(!log){const by=(r.byName||'')+': ';log=(r.content||'').split('\n').filter(x=>x&&x!=='(대화 없음)').map(x=>x.startsWith(by)?{from:r.by,text:x.slice(by.length)}:{from:r.user,text:x.replace(/^[^:]*: /,'')})}
+  if(!log.length)box.appendChild(el('div','tm','나눈 대화가 없어요'));
+  let prev=0;for(const m of log){if(m.at&&(!prev||m.at-prev>30*60e3))box.appendChild(el('div','tm',dayLabel(m.at)));
+    box.appendChild(el('div','b '+(m.from===r.by?'me':'you'),m.text));if(m.at)prev=m.at}
+  box.scrollTop=box.scrollHeight}
+$('lBack').onclick=()=>openAdmin('reports');
 function drawReports(reps){
   const box=$('rpList');box.innerHTML='';if(!reps.length)box.appendChild(el('div','empty','신고가 없어요'));
   const kind={post:'게시글',comment:'댓글',chat:'대화'};
   for(const r of reps){const d=el('div','rp');const h=el('div','h',(r.byName||r.by)+' → '+(r.userName||r.user)+' ['+(kind[r.type]||r.type)+']');h.appendChild(el('i','',ago(r.at)));
-    d.append(h,el('div','c',r.content||''));const a=el('div','a');
+    d.append(h);if(r.type!=='chat')d.appendChild(el('div','c',r.content||''));const a=el('div','a');
+    if(r.type==='chat'){const v=el('button','btn blue','대화 보기');v.onclick=()=>openLog(r);a.appendChild(v)}
     if(r.type!=='chat'){const v=el('button','btn','글 보기');v.onclick=()=>openPost(r.target);a.appendChild(v)}
     const du=el('button','btn red','계정 삭제');twoTap(du,'계정 삭제','한번 더 누르면 삭제',async()=>{await store.deleteUser(r.user);await store.del('reports',r.id);toast('계정을 삭제했어요');aDraw()});
     const ok=el('button','btn','처리 완료');ok.onclick=async()=>{await store.del('reports',r.id);aDraw()};
