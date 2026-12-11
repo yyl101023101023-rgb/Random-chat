@@ -726,7 +726,8 @@ function drawReports(reps){
 
 /* ================= 키보드가 올라와도 입력칸이 보이게 ================= */
 (()=>{const vv=window.visualViewport,np=$('np');if(!vv)return;
-  function fit(){if(!np.classList.contains('on'))return;const h=np.offsetHeight,H=vv.height,top=vv.offsetTop;np.style.top=(h+12<=H?top+H/2:top+H-6-h/2)+'px'}
+  function fit(){if(!np.classList.contains('on'))return;const h=np.offsetHeight,H=vv.height,top=vv.offsetTop;const wr=document.activeElement&&document.activeElement.id==='wText';   // 글쓰기 중이면 창 위쪽(쓰는 칸)이 보이게 낮춤
+    np.style.top=(h+12<=H?top+H/2:wr?top+6+h/2:top+H-6-h/2)+'px'}
   vv.addEventListener('resize',fit);vv.addEventListener('scroll',fit);document.addEventListener('focusin',()=>setTimeout(fit,50));document.addEventListener('focusout',()=>setTimeout(fit,50));window.addEventListener('resize',fit)})();
 document.addEventListener('click',e=>{if(!e.target.closest('#menu')&&!e.target.closest('#more'))$('menu').classList.remove('on')});
 
