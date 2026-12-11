@@ -101,7 +101,7 @@ const fbReady=new Promise(r=>{window.__fbOpen=r});
 /* ===== 파이어베이스 연결 ===== */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getFirestore, doc, getDoc, setDoc, updateDoc, getDocs, addDoc, collection, query, where, orderBy, runTransaction, arrayUnion, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 const firebaseConfig = {
   apiKey: "AIzaSyBpyD8QAoPBRGywjxyllfxXKL3EiAJjWvY",
   authDomain: "randomchat-5cec8.firebaseapp.com",
@@ -112,7 +112,7 @@ const firebaseConfig = {
   measurementId: "G-K65N6QT3HM"
 };
 const app=initializeApp(firebaseConfig);
-window.FB={db:getFirestore(app),auth:getAuth(app),doc,getDoc,setDoc,updateDoc,getDocs,addDoc,collection,query,where,orderBy,runTransaction,arrayUnion,onSnapshot,createUserWithEmailAndPassword,signInWithEmailAndPassword};
+window.FB={db:getFirestore(app),auth:getAuth(app),doc,getDoc,setDoc,updateDoc,getDocs,addDoc,collection,query,where,orderBy,runTransaction,arrayUnion,onSnapshot,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut};
 window.__fbOpen();
 </script>
 </head>
@@ -164,7 +164,16 @@ document.getElementById('st').onclick=async()=>{
   if(r==='weak'){showErr(pwI,'6자 이상 입력해주세요');return}
   if(r==='taken'){showErr(idI,'이미 있는 아이디예요');return}       // 남이 쓰는 아이디(또는 비밀번호 틀림)
   if(r==='net'){showErr(idI,'인터넷 연결을 확인해주세요');return}
-  if(r!=='ok'){showErr(idI,'오류 ('+r.slice(4)+')');return}
+  if(r!=='new'&&r!=='login'){showErr(idI,'오류 ('+r.slice(4)+')');return}
+  const nick=nmI.value.trim().slice(0,20),uid=seg(idI.value.trim());
+  if(r==='new'){await store.setAccountName(uid,nick)}                 // 새 아이디 → 별명 기억
+  else{
+    const saved=await store.getAccountName(uid);
+    if(saved&&saved!==nick){await store.logout();showErr(nmI,'별명이 달라요');return}   // 아이디·비밀번호 맞아도 별명 다르면 막기
+    if(!saved)await store.setAccountName(uid,nick);
+  }
+  // 이미 가입해서 매칭까지 해 본 사람(아이디·비밀번호 맞음) → 사진·질문·로딩 건너뛰고 바로 대화 목록
+  if(r==='login'&&await store.getPerson(myId())){document.querySelector('.w').remove();showList();return}
   document.querySelector('.w').remove();document.getElementById('cap').classList.add('on');
 };
 document.querySelectorAll('.ls input').forEach(i=>i.addEventListener('input',()=>showErr(i,'')));
@@ -181,17 +190,21 @@ const store={
   async _(){await fbReady;return window.FB},
   // --- 로그인: 아이디를 이메일 모양으로 바꿔서 파이어베이스 로그인 사용 ---
   async _email(id){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(id));return 'u'+[...new Uint8Array(b)].slice(0,20).map(x=>x.toString(16).padStart(2,'0')).join('')+'@randomchat.app'},
-  async login(id,pw){ // 결과: 'ok' | 'taken' | 'weak' | 'net' | 'err:코드'
+  async login(id,pw){ // 결과: 'new'(가입) | 'login'(로그인) | 'taken' | 'weak' | 'net' | 'err:코드'
     const f=await this._(),email=await this._email(id);
-    try{await f.createUserWithEmailAndPassword(f.auth,email,pw);return 'ok'}       // 새 아이디 → 가입
+    try{await f.createUserWithEmailAndPassword(f.auth,email,pw);return 'new'}      // 새 아이디 → 가입
     catch(e){
       if(e.code==='auth/weak-password')return 'weak';
       if(e.code==='auth/network-request-failed')return 'net';
       if(e.code!=='auth/email-already-in-use')return 'err:'+e.code;
     }
-    try{await f.signInWithEmailAndPassword(f.auth,email,pw);return 'ok'}            // 이미 있는 아이디 → 비밀번호 맞으면 로그인
+    try{await f.signInWithEmailAndPassword(f.auth,email,pw);return 'login'}         // 이미 있는 아이디 → 비밀번호 맞으면 로그인
     catch(e){return e.code==='auth/network-request-failed'?'net':'taken'}
   },
+  // --- 계정 별명 (가입할 때 쓴 별명 저장 → 다음에 들어올 때 같은지 확인) ---
+  async getAccountName(id){const f=await this._();const s=await f.getDoc(f.doc(f.db,'accounts',id));if(s.exists())return s.data().name;const p=await this.getPerson(id);return p?p.name:null},
+  async setAccountName(id,name){const f=await this._();await f.setDoc(f.doc(f.db,'accounts',id),{name,uid:f.auth.currentUser?f.auth.currentUser.uid:null})},
+  async logout(){const f=await this._();try{await f.signOut(f.auth)}catch(e){}},
   // --- 사람 ---
   async getPerson(id){const f=await this._();const s=await f.getDoc(f.doc(f.db,'people',id));return s.exists()?s.data():null},
   async setPerson(id,data){const f=await this._();await f.setDoc(f.doc(f.db,'people',id),{...data,uid:f.auth.currentUser?f.auth.currentUser.uid:null})},
@@ -256,8 +269,9 @@ async function match(multi){
   if(busy)return;busy=true;
   try{
     const me=myId(),name=(nmIn&&nmIn.value.trim()||'익명').slice(0,20);
-    const picks=[...document.querySelectorAll('.cap .c')].map((c,i)=>c.classList.contains('sel')?i+1:0).filter(Boolean); // 고른 사진 번호(1~16)
+    let picks=[...document.querySelectorAll('.cap .c')].map((c,i)=>c.classList.contains('sel')?i+1:0).filter(Boolean); // 고른 사진 번호(1~16)
     const old=await store.getPerson(me);
+    if(!picks.length&&old&&old.picks)picks=old.picks; // 바로 목록으로 온 사람은 예전에 고른 사진 그대로
     let matched=!!(old&&old.matched);
     await store.setPerson(me,{name,multi,matched,picks,at:old&&old.at||Date.now()});
     const pair=async(oid,oname)=>{
