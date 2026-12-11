@@ -451,5 +451,22 @@ document.getElementById('form').onsubmit=async e=>{
 
 })();
 </script>
+
+<script>
+/* ===== 키보드가 올라와도 메모장(채팅) 입력칸이 보이게 =====
+   화면에 보이는 영역(visualViewport)이 키보드 때문에 줄어들면, 메모장 아래쪽을 그 영역 바닥에 맞춰 올림 */
+(()=>{
+  const vv=window.visualViewport,np=document.getElementById('np');if(!vv)return;
+  function fit(){
+    if(!np.classList.contains('on'))return;
+    const h=np.offsetHeight,H=vv.height,top=vv.offsetTop;
+    if(h+12<=H){np.style.top=(top+H/2)+'px'}                 // 다 들어가면 가운데
+    else{np.style.top=(top+H-6-h/2)+'px'}                    // 안 들어가면 아래쪽(입력칸)을 키보드 바로 위에
+  }
+  vv.addEventListener('resize',fit);vv.addEventListener('scroll',fit);
+  document.addEventListener('focusin',()=>setTimeout(fit,50));document.addEventListener('focusout',()=>setTimeout(fit,50));
+  window.addEventListener('resize',fit);
+})();
+</script>
 </body>
 </html>
