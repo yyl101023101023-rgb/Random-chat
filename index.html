@@ -394,8 +394,8 @@ const store={
   async leave(cid){const f=await this._();await f.updateDoc(f.doc(f.db,'chats',cid),{leftBy:f.arrayUnion(ME),['leftAt.'+ME]:Date.now()})},
   _chat:{},_msg:{},_watch:{},
   async watch(cid){if(this._watch[cid])return;const f=await this._();this._msg[cid]=this._msg[cid]||[];
-    const u1=f.onSnapshot(f.query(f.collection(f.db,'chats',cid,'messages'),f.orderBy('at')),q=>{this._msg[cid]=q.docs.map(d=>d.data())});
-    const u2=f.onSnapshot(f.doc(f.db,'chats',cid),s=>{if(s.exists())this._chat[cid]={id:cid,...s.data()}});
+    const u1=f.onSnapshot(f.query(f.collection(f.db,'chats',cid,'messages'),f.orderBy('at')),q=>{this._msg[cid]=q.docs.map(d=>d.data());this.onMsg&&this.onMsg(cid)});
+    const u2=f.onSnapshot(f.doc(f.db,'chats',cid),s=>{if(s.exists())this._chat[cid]={id:cid,...s.data()};this.onMsg&&this.onMsg(cid)});
     this._watch[cid]=()=>{u1();u2()}},
   unwatch(cid){if(this._watch[cid]){this._watch[cid]();delete this._watch[cid]}},
   async addMessage(cid,msg){const f=await this._();(this._msg[cid]=this._msg[cid]||[]).push(msg);
@@ -489,8 +489,9 @@ async function drawBoard(){
   if(!list.length)box.appendChild(el('div','empty',q?'"'+q+'"이(가) 들어간 글이 없어요':mine?'아직 내가 쓴 글이 없어요':'아직 글이 없어요.\n첫 글을 써 보세요!'));
   for(const p of list)box.appendChild(postRow(p));
 }
+let chatGen=0;
 async function drawChats(reqs){
-  const box=$('chatList');box.innerHTML='';
+  const g=++chatGen,real=$('chatList'),box=document.createDocumentFragment();   // 다 만든 다음 한 번에 바꿔서 중복 안 생기게
   if(reqs.length){box.appendChild(el('div','sec','요청함'));
     for(const r of reqs){const d=el('div','req');const av=el('div','av');av.innerHTML=AVATAR;const tx=el('div','tx');tx.append(el('div','nm',r.fromName||r.from),el('div','sub','대화하고 싶어해요 · '+ago(r.at)));
       const ok=el('button','btn blue','수락'),no=el('button','btn','거절');
@@ -508,6 +509,8 @@ async function drawChats(reqs){
     const d=el('div','row');const av=el('div','av');av.innerHTML=AVATAR;const tx=el('div','tx');
     tx.append(el('div','nm',name||other),el('div','sub',(c.last||'대화를 시작해 보세요')+' · '+ago(c.lastAt||c.at)));
     d.append(av,tx);if(isUn(c))d.appendChild(el('span','dot'));d.onclick=()=>openChat({id:c.id,other,name});box.appendChild(d)}
+  if(g!==chatGen)return;real.replaceChildren(box);
+  for(const c of chats)store.watch(c.id);   // 메세지 미리 받아두기 → 방 들어가면 바로 보임
   const n=reqs.length+un;$('reqN').hidden=!n;$('reqN').textContent=n;
 }
 // 글쓰기
@@ -618,9 +621,10 @@ async function openPick(group){   // group 없으면 새 단체방, 있으면 �
 }
 $('kBack').onclick=()=>{if(pickFor)openChat({id:pickFor.id,group:true,name:groupName(pickFor)});else{openBoard();tab('chats')}};
 $('mInvite').onclick=()=>{$('menu').classList.remove('on');const c=store._chat[cur.id];if(c)openPick(c)};
+store.onMsg=cid=>{if(cur&&cur.id===cid)drawMsgs()};
 function openChat(p){cur=p;shown=-1;$('cName').textContent=p.name||'익명';$('cAv').innerHTML=AVATAR;$('menu').classList.remove('on');$('mInvite').hidden=!p.group;$('mBlock').hidden=!!p.group;
   show('chat');if(!p.pending)store.watch(p.id);drawMsgs();clearInterval(poll);poll=setInterval(drawMsgs,600)}
-function closeChat(){if(cur)markRead(cur.id);$('craft').classList.remove('on');$('menu').classList.remove('on');clearInterval(poll);if(cur&&!cur.pending)store.unwatch(cur.id);cur=null;
+function closeChat(){if(cur)markRead(cur.id);$('craft').classList.remove('on');$('menu').classList.remove('on');clearInterval(poll);cur=null;   // 방 나와도 메세지는 계속 받아둠 (다시 들어갈 때 바로 보이게)
   if(IS_ADMIN)openAdmin();else{openBoard();tab('chats')}}
 $('back').onclick=closeChat;
 $('more').onclick=e=>{e.stopPropagation();$('menu').classList.toggle('on')};
